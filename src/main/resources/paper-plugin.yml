@@ -1,0 +1,10 @@
+name: Constellation Wars
+description: $description
+version: '${version}'
+
+main: com.hachi00008.constellationwars.ConstellationWars
+bootstrapper: com.hachi00008.constellationwars.ConstellationWarsBootstrap
+api-version: '26.3'
+load: POSTWORLD
+
+authors: [ Hachi00008 ]
