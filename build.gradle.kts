@@ -30,5 +30,6 @@ tasks {
         filesMatching("paper-plugin.yml") {
             expand(props)
         }
+        filteringCharset = "UTF-8"
     }
 }
