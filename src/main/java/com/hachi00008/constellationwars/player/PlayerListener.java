@@ -3,26 +3,21 @@ package com.hachi00008.constellationwars.player;
 import com.hachi00008.constellationwars.ConstellationWars;
 import com.hachi00008.constellationwars.constellation.Constellation;
 import com.hachi00008.constellationwars.constellation.ConstellationManager;
-import com.hachi00008.constellationwars.constellation.ConstellationTypes;
 import io.papermc.paper.event.entity.EntityLandEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import org.bukkit.entity.Entity;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
-
-import java.util.Objects;
 
 import static com.hachi00008.constellationwars.item.ConstellationItem.skillItem;
 
@@ -33,11 +28,16 @@ public class PlayerListener implements Listener {
         return ConstellationWars.get().getConstellationWarsManager().getConstellationManager();
     }
 
+    private Constellation getConstellation(Player player) {
+        return getConstellationManager().getConstellation(player);
+    }
+
+    private PlayerData getPlayerData() {
+        return ConstellationWars.get().getPlayerData();
+    }
+
     @EventHandler
     public void onFoodItemConsume(PlayerItemConsumeEvent event) {
-        Player player = event.getPlayer();
-        Objects.requireNonNull(getConstellationManager().getConstellation(player)).setCooldown(10);
-        Objects.requireNonNull(getConstellationManager().getConstellation(player)).startCooldown();
         foodConsume = true;
     }
 
@@ -53,21 +53,34 @@ public class PlayerListener implements Listener {
                             Constellation constellation = getConstellationManager().getConstellation(player);
                             if (constellation == null) {
                                 player.sendMessage(Component.text("能力(星座)が設定されていないため使用できません", NamedTextColor.RED));
+                                player.playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 1.0f, 2.0f);
+                                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 0.5f);
                                 return;
                             }
 
-                            if (getConstellationManager().getConstellation(player).hasSkillCooldown()) {
-                                int cooldownTick = getConstellationManager().getConstellation(player).getSkillCooldown();
+                            if (getConstellation(player).hasSkillCooldown()) {
+                                int cooldownTick = getConstellation(player).getSkillCooldown();
 
                                 player.sendMessage(Component.text("[ActiveSkill] クールダウン中... - ", NamedTextColor.RED).append(Component.text(cooldownTick, NamedTextColor.RED).decoration(TextDecoration.BOLD, true)).append(Component.text("Tick", NamedTextColor.RED)));
+                                player.playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 1.0f, 2.0f);
+                                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 0.5f);
+                                return;
+                            }
+
+                            if (getConstellation(player).getActiveSkillCost() > getPlayerData().getCurrentStarDust(player)) {
+                                player.sendMessage(Component.text("リソースが溜まっていないため使用できません", NamedTextColor.RED)
+                                                .append(Component.text(" - ", NamedTextColor.WHITE))
+                                                .append(Component.text("必要リソース", NamedTextColor.GRAY))
+                                                .append(Component.text("：", NamedTextColor.WHITE))
+                                                .append(Component.text(getConstellation(player).getActiveSkillCost(), NamedTextColor.GREEN).decoration(TextDecoration.BOLD, true)));
+                                player.playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 1.0f, 2.0f);
+                                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 0.5f);
                                 return;
                             }
 
                             getConstellationManager().useSkill(player);
-                            player.sendMessage(Component.text("skillItem used [Active]"));
+                            getPlayerData().removeStarDust(player, getConstellation(player).getActiveSkillCost());
                         }
-
-                        player.sendMessage(Component.text("Right Click!"));
                 }
                 foodConsume = false;
             }
@@ -77,32 +90,54 @@ public class PlayerListener implements Listener {
     @EventHandler
     public void onSkillItemSwap(PlayerSwapHandItemsEvent event) {
         Player player = event.getPlayer();
-        ItemStack swapMainHandItem = event.getMainHandItem();
-        ItemStack swapOffHandItem = event.getOffHandItem();
-        if (swapMainHandItem.getItemMeta().getPersistentDataContainer().getOrDefault(skillItem, PersistentDataType.BOOLEAN, false)) {
+        ItemStack swapInMainHandItem = event.getMainHandItem();
+        ItemStack swapInOffHandItem = event.getOffHandItem();
+
+        if (swapInOffHandItem.getItemMeta() != null && swapInOffHandItem.getItemMeta().getPersistentDataContainer().getOrDefault(skillItem, PersistentDataType.BOOLEAN, false)) return;
+
+        if (swapInMainHandItem.getItemMeta().getPersistentDataContainer().getOrDefault(skillItem, PersistentDataType.BOOLEAN, false)) {
             event.setCancelled(true);
 
             Constellation constellation = getConstellationManager().getConstellation(player);
             if (constellation == null) {
                 player.sendMessage(Component.text("能力(星座)が設定されていないため使用できません", NamedTextColor.RED));
+                player.playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 1.0f, 2.0f);
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 0.5f);
+                return;
+            }
+
+            if (getConstellation(player).getUltimateSkillCost() > getPlayerData().getCurrentStarDust(player)) {
+                player.sendMessage(Component.text("リソースが溜まっていないため使用できません", NamedTextColor.RED)
+                        .append(Component.text(" - ", NamedTextColor.WHITE))
+                        .append(Component.text("必要リソース", NamedTextColor.GRAY))
+                        .append(Component.text("：", NamedTextColor.WHITE))
+                        .append(Component.text(getConstellation(player).getUltimateSkillCost(), NamedTextColor.GREEN).decoration(TextDecoration.BOLD, true)));
+
+                player.playSound(player.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 1.0f, 2.0f);
+                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 0.5f);
                 return;
             }
 
             getConstellationManager().useUlt(player);
-            player.sendMessage(Component.text("skillItem used [Ultimate]"));
-
-        } else {
-            return;
+            getPlayerData().removeStarDust(player, getConstellation(player).getUltimateSkillCost());
         }
     }
 
     @EventHandler
     public void onDamage(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player player && event.getCause() == EntityDamageEvent.DamageCause.FALL) {
-            if (getConstellationManager().getConstellation(player).getNoFallDamageState()) {
-                getConstellationManager().getConstellation(player).resetNoFallDamage();
-                event.setCancelled(true);
-            }
+        if (event.getEntity() instanceof Player player) {
+            if (getConstellation(player) == null) return;
+
+            getConstellation(player).onDamage(event, player);
+        }
+    }
+
+    @EventHandler
+    public void onLand(EntityLandEvent event) {
+        if (event.getEntity() instanceof Player player) {
+            if (getConstellation(player) == null) return;
+
+            getConstellation(player).onLand(event, player);
         }
     }
 }

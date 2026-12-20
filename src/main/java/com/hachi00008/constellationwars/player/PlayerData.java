@@ -34,12 +34,12 @@ public class PlayerData {
     }
 
     public void addStarDust(Player player, int value) {
-        // player.sendMessage("v: " + Math.min(getCurrentStarDust(player) + value, getMaxStarDust(player)));
-        // player.sendMessage("Player UUID : " + player.getUniqueId());
         currentStarDust.put(player.getUniqueId(), Math.min(getCurrentStarDust(player) + value, getMaxStarDust(player)));
+        player.setExp(getStarDustProgress(player));
     }
 
     public void removeStarDust(Player player, int value) {
         currentStarDust.put(player.getUniqueId(), Math.max(getCurrentStarDust(player) - value, 0));
+        player.setExp(getStarDustProgress(player));
     }
 }

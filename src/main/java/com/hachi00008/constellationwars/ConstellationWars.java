@@ -6,10 +6,14 @@ import com.hachi00008.constellationwars.constellation.ConstellationManager;
 import com.hachi00008.constellationwars.constellation.ConstellationRegistry;
 import com.hachi00008.constellationwars.constellation.ConstellationTypes;
 import com.hachi00008.constellationwars.constellation.constellations.Aries;
+import com.hachi00008.constellationwars.gameplayer.GamePlayerListener;
+import com.hachi00008.constellationwars.gameplayer.GamePlayerManager;
 import com.hachi00008.constellationwars.player.PlayerData;
 import com.hachi00008.constellationwars.player.PlayerListener;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -32,8 +36,8 @@ public final class ConstellationWars extends JavaPlugin {
 
         playerData = new PlayerData();
 
-        getServer().getPluginManager().registerEvents(new EventListener(playerData), this);
         getServer().getPluginManager().registerEvents(new PlayerListener(), this);
+        getServer().getPluginManager().registerEvents(new GamePlayerListener(getConstellationWarsManager().getGamePlayerManager()), this);
 
         this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(new StarDustCommand().buildCommand(playerData));
@@ -43,9 +47,7 @@ public final class ConstellationWars extends JavaPlugin {
             @Override
             public void run() {
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    player.sendActionBar(Component.text("Current : " + playerData.getCurrentStarDust(player) + " / Max : " + playerData.getMaxStarDust(player)));
-                    player.setLevel(playerData.getCurrentStarDust(player));
-                    player.setExp(playerData.getStarDustProgress(player));
+                    player.sendActionBar(Component.text(playerData.getCurrentStarDust(player), NamedTextColor.AQUA).decoration(TextDecoration.BOLD, true).append(Component.text("/" + playerData.getMaxStarDust(player), NamedTextColor.WHITE)));
                 }
             }
         }.runTaskTimer(this, 0L, 1L);
@@ -64,7 +66,8 @@ public final class ConstellationWars extends JavaPlugin {
         ConstellationContext constellationContext = new ConstellationContext(this);
 
         return new ConstellationWarsManager(
-                new ConstellationManager(constellationContext)
+                new ConstellationManager(constellationContext),
+                new GamePlayerManager(this)
         );
     }
 

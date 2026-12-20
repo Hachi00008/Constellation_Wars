@@ -1,7 +1,13 @@
 package com.hachi00008.constellationwars.constellation;
 
+import io.papermc.paper.event.entity.EntityLandEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.Nullable;
 
@@ -12,11 +18,14 @@ import java.util.UUID;
 public abstract class Constellation {
     protected UUID playerUUID;
     protected final ConstellationContext context;
+    protected final int activeSkillCost;
+    protected final int ultimateSkillCost;
     private boolean cooldownMessageFlag = false;
-    private boolean noFallDamage = false;
 
-    public Constellation(ConstellationContext context) {
+    public Constellation(ConstellationContext context, int activeSkillCost, int ultimateSkillCost) {
         this.context = context;
+        this.activeSkillCost = activeSkillCost;
+        this.ultimateSkillCost = ultimateSkillCost;
     }
 
     @NotNull
@@ -48,10 +57,14 @@ public abstract class Constellation {
         onTick();
         Player player = getPlayer();
         if (cooldownMessageFlag && player != null) {
-            if (hasSkillCooldown()) {
+            if (!hasSkillCooldown()) {
+                Location location = player.getLocation();
 
-            } else {
                 cooldownMessageFlag = false;
+                player.sendMessage(Component.text("- スキル使用可能 -", NamedTextColor.AQUA));
+                player.playSound(location, Sound.ITEM_CROSSBOW_LOADING_END, 1.0f, 1.0f);
+                player.playSound(location, Sound.BLOCK_PISTON_CONTRACT, 1.0f, 2.0f);
+                player.playSound(location, Sound.BLOCK_GLASS_BREAK, 1.0f, 1.5f);
             }
         }
     }
@@ -80,22 +93,21 @@ public abstract class Constellation {
         cooldownMessageFlag = true;
     }
 
-    public boolean getNoFallDamageState() {
-        return noFallDamage;
+    public int getActiveSkillCost() {
+        return activeSkillCost;
     }
 
-    public void setNoFallDamage() {
-        noFallDamage = true;
+    public int getUltimateSkillCost() {
+        return ultimateSkillCost;
     }
 
-    public void resetNoFallDamage() {
-        noFallDamage = false;
-    }
-
-
-    // * 能力の発動トリガー
+    // イベントトリガー
 
     public void onActiveSkillUse() {}
 
     public void onUltimateSkillUse() {}
+
+    public void onLand(EntityLandEvent event, Player player) {}
+
+    public void onDamage(EntityDamageEvent event, Player player) {}
 }
